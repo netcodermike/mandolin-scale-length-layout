@@ -17,22 +17,31 @@ function Read-WholeNumber($value, [string]$name, [long]$minimum, [long]$maximum)
     return [long]$number
 }
 
+function Round-Distance([double] $Distance, [int] $Precision) {
+    $rounded = [Math]::Round($Distance, $Precision, [MidpointRounding]::AwayFromZero)
+    if ($rounded -eq 0 -and $Distance -gt 0) { return $Distance }
+    return $rounded
+}
+
 function Invoke-Analysis($data) {
     $length = Read-Number $data['scale_length_mm'] 'scale_length_mm'
     if ($length -le 0 -or $length -gt 2000) { throw 'scale_length_mm must be positive and at most 2000' }
     $first = Read-WholeNumber $data['first_fret'] 'first_fret' 1 48
     $last = Read-WholeNumber $data['last_fret'] 'last_fret' $first 48
+    $precision = if ($data.Contains('precision_decimals')) {
+        [int](Read-WholeNumber $data['precision_decimals'] 'precision_decimals' 0 9)
+    } else { 3 }
     $frets = @(foreach ($fret in $first..$last) {
-        $remaining = $length * [Math]::Pow(2, -$fret / 12)
-        $previous = $length * [Math]::Pow(2, (1 - $fret) / 12)
+        $remainingRatio = [Math]::Pow(2, -$fret / 12)
+        $precedingRatio = [Math]::Pow(2, (1 - $fret) / 12)
         [ordered]@{
             fret = $fret
-            from_nut_mm = [Math]::Round($length - $remaining, 3)
-            from_previous_mm = [Math]::Round($previous - $remaining, 3)
-            speaking_length_mm = [Math]::Round($remaining, 3)
+            from_nut_mm = Round-Distance ($length * (1 - $remainingRatio)) $precision
+            from_previous_mm = Round-Distance ($length * ($precedingRatio - $remainingRatio)) $precision
+            speaking_length_mm = Round-Distance ($length * $remainingRatio) $precision
         }
     })
-    return [ordered]@{ scale_length_mm = $length; frets = $frets }
+    return [ordered]@{ scale_length_mm = $length; frets = $frets; precision_decimals = $precision }
 }
 
 try {

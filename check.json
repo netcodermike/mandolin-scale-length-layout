@@ -38,6 +38,7 @@
         "from_previous_mm": 15.658,
         "speaking_length_mm": 263.327
       }
-    ]
+    ],
+    "precision_decimals": 3
   }
 }
